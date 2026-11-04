@@ -57,7 +57,7 @@ Claude, Grok, Meta Muse, ChatGPT, Codex에 연결하면 "이번 주 중요한 �
 
 #### 방법 A. 주소만 넣기 — 추천, 설치 없음
 
-공개 서버 주소: **`https://naver-mail-mcp.yeonuunim521.workers.dev/mcp`**
+공개 서버 주소: **`https://naver-mail-mcp.capykkuing.workers.dev/mcp`**
 
 | 에이전트 | 넣는 곳 |
 | --- | --- |
@@ -65,13 +65,13 @@ Claude, Grok, Meta Muse, ChatGPT, Codex에 연결하면 "이번 주 중요한 �
 | Grok | grok.com/connectors → New Connector → Custom |
 | Meta Muse | 설정에서 커넥터 URL 추가, 또는 대화창에 주소를 주고 "연결해줘" |
 | ChatGPT | 설정 → 앱/커넥터 → 개발자 모드에서 커스텀 커넥터 추가 |
-| Claude Code | `claude mcp add --transport http naver-mail https://naver-mail-mcp.yeonuunim521.workers.dev/mcp` 후 `/mcp`에서 로그인 |
-| Codex | `codex mcp add naver-mail --url https://naver-mail-mcp.yeonuunim521.workers.dev/mcp` 후 `codex mcp login naver-mail` |
+| Claude Code | `claude mcp add --transport http naver-mail https://naver-mail-mcp.capykkuing.workers.dev/mcp` 후 `/mcp`에서 로그인 |
+| Codex | `codex mcp add naver-mail --url https://naver-mail-mcp.capykkuing.workers.dev/mcp` 후 `codex mcp login naver-mail` |
 
 주소를 넣으면 로그인 화면이 열립니다. **네이버 아이디**와 **애플리케이션 비밀번호**를 넣으면 끝입니다.
 
 - 같은 서비스(예: Claude 앱)라면 PC·태블릿·폰 어디서든 한 번만 로그인하면 됩니다.
-- Claude Code나 Codex에는 "네이버 메일 MCP 설치해줘. 주소는 https://naver-mail-mcp.yeonuunim521.workers.dev/mcp, 이름은 naver-mail"이라고만 해도 AI가 설치합니다. 로그인만 직접 하세요.
+- Claude Code나 Codex에는 "네이버 메일 MCP 설치해줘. 주소는 https://naver-mail-mcp.capykkuing.workers.dev/mcp, 이름은 naver-mail"이라고만 해도 AI가 설치합니다. 로그인만 직접 하세요.
 
 #### 방법 B. 내 PC에서 실행 — 비밀번호가 내 컴퓨터 밖으로 안 나감
 

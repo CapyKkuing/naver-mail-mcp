@@ -7,11 +7,11 @@
     "url": "https://github.com/CapyKkuing/naver-mail-mcp",
     "source": "github"
   },
-  "version": "0.1.3",
+  "version": "0.1.4",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://naver-mail-mcp.yeonuunim521.workers.dev/mcp"
+      "url": "https://naver-mail-mcp.capykkuing.workers.dev/mcp"
     }
   ],
   "packages": [

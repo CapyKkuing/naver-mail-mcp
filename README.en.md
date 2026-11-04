@@ -16,13 +16,13 @@ Naver Mail is the most widely used email service in Korea, but unlike Gmail it h
 
 ## Connect
 
-**Hosted server (no install):** `https://naver-mail-mcp.yeonuunim521.workers.dev/mcp`
+**Hosted server (no install):** `https://naver-mail-mcp.capykkuing.workers.dev/mcp`
 
 Add it as a custom connector in Claude, Grok, Meta Muse or ChatGPT, or:
 
 ```bash
-claude mcp add --transport http naver-mail https://naver-mail-mcp.yeonuunim521.workers.dev/mcp
-codex mcp add naver-mail --url https://naver-mail-mcp.yeonuunim521.workers.dev/mcp && codex mcp login naver-mail
+claude mcp add --transport http naver-mail https://naver-mail-mcp.capykkuing.workers.dev/mcp
+codex mcp add naver-mail --url https://naver-mail-mcp.capykkuing.workers.dev/mcp && codex mcp login naver-mail
 ```
 
 The login page asks for your Naver ID and an **app password** (requires 2-step verification; IMAP/SMTP must be enabled in Naver Mail settings → POP3/IMAP).
