@@ -120,7 +120,7 @@ npx wrangler secret put NAVER_APP_PASSWORD
 
 | 어디에 | 어떤 형태로 | 언제까지 |
 | --- | --- | --- |
-| OAuth 저장소 (Cloudflare KV) | 연결한 앱의 토큰으로만 풀 수 있게 **AES-GCM 암호화** (`@cloudflare/workers-oauth-provider`) | 갱신 토큰 수명 30일. 네이버에서 앱 비밀번호를 지우면 그 전이라도 쓸모없어짐 |
+| OAuth 저장소 (Cloudflare KV) | 연결한 앱의 토큰으로만 풀 수 있게 **AES-GCM 암호화** (`@cloudflare/workers-oauth-provider`) | **마지막 사용 후 1년.** 쓸 때마다 기한이 1년 뒤로 밀리고, 1년 동안 안 쓴 연결은 지워짐. 네이버에서 앱 비밀번호를 지우면 그 전이라도 쓸모없어짐 |
 | MCP 세션 (Durable Object) | **메모리에만**. 요청마다 토큰에서 풀어 전달하므로 저장소에 쓰지 않음 | 세션이 끝나면 사라짐 |
 | 네이버 서버로 가는 길 | IMAP 993 / SMTP 465, TLS 암호화 | 요청 중에만 |
 | 로그 | 비밀번호·메일 내용은 기록하지 않음. 요청 기록(Workers Logs)도 켜 두지 않음 | — |

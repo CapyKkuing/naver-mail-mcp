@@ -25,7 +25,7 @@ claude mcp add --transport http naver-mail https://naver-mail-mcp.capykkuing.wor
 codex mcp add naver-mail --url https://naver-mail-mcp.capykkuing.workers.dev/mcp && codex mcp login naver-mail
 ```
 
-The login page asks for your Naver ID and an **app password** (requires 2-step verification; IMAP/SMTP must be enabled in Naver Mail settings → POP3/IMAP).
+The login page asks for your Naver ID and an **app password** (requires 2-step verification; IMAP/SMTP must be enabled in Naver Mail settings → POP3/IMAP). You stay signed in while you use it: each use pushes the expiry back to one year, so a connection is dropped only after a year without use. The app password is stored only encrypted with your connection's token (Cloudflare KV); deleting the app password on Naver makes it useless right away.
 
 **Local (stdio):**
 

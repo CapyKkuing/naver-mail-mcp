@@ -1,6 +1,6 @@
 import { AuthorizationError, CimdFetchError, OAuthProvider, type ConsentDescription, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { isKnownAgentHost } from './clients';
-import { isAllowedUser, mailConfig } from './config';
+import { CLIENT_REGISTRATION_TTL, isAllowedUser, mailConfig, REFRESH_TOKEN_TTL } from './config';
 import { naverAccount, withClient } from './mail/imap';
 import type { Env, Props } from './types';
 
@@ -148,6 +148,11 @@ export function oauthProvider(
       tokenEndpoint: '/oauth/token',
       clientRegistrationEndpoint: '/oauth/register',
       clientIdMetadataDocumentEnabled: true,
+      // 로그인 유지: 새 권한은 1년, 쓸 때마다(갱신마다) 다시 1년. 접근 토큰은 기본 1시간 그대로
+      refreshTokenTTL: REFRESH_TOKEN_TTL,
+      refreshTokenIdleTTL: REFRESH_TOKEN_TTL,
+      // 동적 등록 클라이언트가 권한보다 먼저 사라지면 갱신이 실패하므로 2년 (config.ts 참고)
+      clientRegistrationTTL: CLIENT_REGISTRATION_TTL,
       scopesSupported: [SCOPE, 'offline_access'],
       requiredScopes: [SCOPE],
       resourceMetadata: { resource: `${base}/mcp`, authorization_servers: [base] },
