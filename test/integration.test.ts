@@ -265,6 +265,27 @@ describe('HEADER 검색이 안 되는 서버 (네이버)', () => {
     const r = await naverLike.reply({ messageId: thread.messages.at(-1)!.id, body: '확인했습니다.' });
     expect((await naverLike.getThread(r.threadId, 'METADATA_ONLY')).messages).toHaveLength(4);
   });
+
+  it('1통짜리 대화는 그 메일만 돌려주고, 첫 메일을 찾으면 더 오래된 메일은 훑지 않는다', async () => {
+    const naverLike = new NaverMailService(svc.account, { ...svc.cfg, headerSearch: false });
+    const t = (await naverLike.searchThreads({})).threads.find((x) => x.messageCount === 1);
+    expect(t).toBeDefined();
+    // 그 메일 날짜가 첫 구간(최근 7일)에 들게 시계만 맞춘다
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(new Date(t!.messages[0]!.date!).getTime() + 3 * 24 * 60 * 60 * 1000));
+    const spy = vi.spyOn(ImapFlow.prototype, 'search');
+    try {
+      const thread = await naverLike.getThread(t!.id, 'METADATA_ONLY');
+      expect(thread.messages.map((m) => m.id)).toEqual(t!.messages.map((m) => m.id));
+      // 첫 구간에서 첫 메일을 찾았으니 더 오래된 구간(before)이나 전체 검색은 하지 않는다
+      const queries = spy.mock.calls.map(([q]) => q as Record<string, unknown>);
+      expect(queries.length).toBeGreaterThan(0);
+      expect(queries.every((q) => 'since' in q && !('before' in q))).toBe(true);
+    } finally {
+      spy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('정리', () => {

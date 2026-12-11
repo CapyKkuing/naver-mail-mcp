@@ -3,12 +3,15 @@ import { NAVER_DEFAULTS, type MailConfig } from './mail/imap';
 type ConfigEnv = Partial<Record<'IMAP_HOST' | 'IMAP_PORT' | 'SMTP_HOST' | 'SMTP_PORT' | 'SAVE_SENT_COPY', string>>;
 
 export function mailConfig(env: ConfigEnv): MailConfig {
+  const imapHost = env.IMAP_HOST || NAVER_DEFAULTS.imapHost;
   return {
-    imapHost: env.IMAP_HOST || NAVER_DEFAULTS.imapHost,
+    imapHost,
     imapPort: Number(env.IMAP_PORT) || NAVER_DEFAULTS.imapPort,
     smtpHost: env.SMTP_HOST || NAVER_DEFAULTS.smtpHost,
     smtpPort: Number(env.SMTP_PORT) || NAVER_DEFAULTS.smtpPort,
     saveSentCopy: env.SAVE_SENT_COPY !== 'false',
+    // 네이버 IMAP은 HEADER 검색이 늘 0건이라 시간만 쓴다. 대화 찾기는 헤더를 직접 읽는 쪽으로 바로 간다
+    ...(imapHost === NAVER_DEFAULTS.imapHost ? { headerSearch: false } : {}),
   };
 }
 

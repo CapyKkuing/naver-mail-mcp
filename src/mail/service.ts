@@ -73,6 +73,11 @@ const MAX_ATTACHMENT_RETURN = 8 * 1024 * 1024;
 const ATTACH_BATCH = 200;
 const ATTACH_SCAN_LIMIT = 3000;
 const THREAD_SCAN_LIMIT = 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 대화 찾기: 최근 메일부터 이 기간(일)씩 넓혀 가며 훑는다. 마지막 구간 뒤에는 나머지 전부 */
+const THREAD_WINDOWS_DAYS = [7, 60, 365];
+/** 첫 메일 날짜보다 이만큼 더 이전까지 훑은 뒤 멈춘다 (메일 시각 차이 여유) */
+const THREAD_DATE_SLACK_MS = 2 * DAY_MS;
 
 const uniq = <T>(xs: T[]) => [...new Set(xs)];
 const lower = (s: string) => s.toLowerCase();
@@ -574,45 +579,73 @@ class Session {
 
   /**
    * 대화에 속한 메일: 첫 메일 Message-ID를 Message-ID/References/In-Reply-To에 가진 메일.
-   * 네이버 IMAP의 HEADER 검색은 믿을 수 없어서(실제 계정에서 헤더 검색이 0건), 결과를 헤더로 다시 확인하고
-   * 하나도 없으면 메일함마다 최근 메일의 헤더를 읽어 직접 찾는다.
+   * 1) HEADER 검색을 믿을 수 있는 서버면 그것만 쓴다 (네이버는 0건을 돌려줘서 기본으로 건너뜀, config 참고).
+   * 2) 아니면 최근 메일부터 기간(THREAD_WINDOWS_DAYS)별로 모든 메일함의 헤더를 읽어 직접 대조한다.
+   *    대화의 메일은 모두 첫 메일보다 늦게 오므로, 첫 메일을 찾고 그 날짜까지 훑었으면 멈춘다.
+   *    (예전에는 메일함마다 최근 1000통을 늘 다 읽어 1통짜리 대화도 2분 넘게 걸렸다)
+   *    첫 메일이 메일함에 없으면 예전처럼 메일함마다 최근 THREAD_SCAN_LIMIT통까지 본다.
    */
   async threadHits(threadId: string, includeTrashSpam = false): Promise<Hit[]> {
     const t = decodeThreadId(threadId);
     if (t.messageId) return [await this.resolve(t.messageId)];
     const root = t.root!;
     const folders = (await this.folders()).filter((f) => f.role !== 'DRAFT' && (includeTrashSpam || (f.role !== 'TRASH' && f.role !== 'SPAM')));
-    const query: SearchObject = { or: [{ header: { 'message-id': root } }, { header: { references: root } }, { header: { 'in-reply-to': root } }] };
     const hits: Hit[] = [];
-    for (const folder of folders) {
-      await this.withLock(folder.path, async () => {
-        const uidValidity = this.currentUidValidity();
-        let uids: number[] = [];
-        if (this.cfg.headerSearch !== false) {
+
+    if (this.cfg.headerSearch !== false) {
+      const query: SearchObject = { or: [{ header: { 'message-id': root } }, { header: { references: root } }, { header: { 'in-reply-to': root } }] };
+      for (const folder of folders) {
+        await this.withLock(folder.path, async () => {
           const r = await this.client.search(query, { uid: true }).catch(() => false as const);
-          uids = Array.isArray(r) ? r.slice(-THREAD_SCAN_LIMIT) : [];
-        }
-        let matched = uids.length ? await this.matchThread(uids, root) : [];
-        if (!matched.length) {
-          const all = (await this.client.search({ all: true }, { uid: true })) || [];
-          matched = await this.matchThread([...all].sort((x, y) => x - y).slice(-THREAD_SCAN_LIMIT), root);
-        }
-        for (const uid of matched) hits.push({ folder, uid, uidValidity });
-      });
+          const uids = Array.isArray(r) ? r.slice(-THREAD_SCAN_LIMIT) : [];
+          const uidValidity = this.currentUidValidity();
+          for (const m of await this.matchThread(uids, root)) hits.push({ folder, uid: m.uid, uidValidity, date: m.date });
+        });
+      }
     }
+
+    if (!hits.length) {
+      const scanned = new Map<string, number>();
+      const seen: { rootDate?: Date } = {};
+      let upper: Date | undefined;
+      const now = Date.now();
+      for (const days of [...THREAD_WINDOWS_DAYS, undefined]) {
+        const lowerBound = days === undefined ? undefined : new Date(now - days * DAY_MS);
+        const q: SearchObject = lowerBound ? { since: lowerBound, ...(upper ? { before: upper } : {}) } : upper ? { before: upper } : { all: true };
+        for (const folder of folders) {
+          const left = THREAD_SCAN_LIMIT - (scanned.get(folder.path) ?? 0);
+          if (left <= 0) continue;
+          await this.withLock(folder.path, async () => {
+            const r = await this.client.search(q, { uid: true }).catch(() => false as const);
+            const uids = (Array.isArray(r) ? [...r] : []).sort((x, y) => x - y).slice(-left);
+            scanned.set(folder.path, (scanned.get(folder.path) ?? 0) + uids.length);
+            const uidValidity = this.currentUidValidity();
+            for (const m of await this.matchThread(uids, root)) {
+              hits.push({ folder, uid: m.uid, uidValidity, date: m.date });
+              if (m.isRoot && m.date && (!seen.rootDate || m.date.getTime() < seen.rootDate.getTime())) seen.rootDate = m.date;
+            }
+          });
+        }
+        // 첫 메일 날짜(여유 THREAD_DATE_SLACK_MS 포함)까지 훑었으면 더 오래된 메일은 볼 필요가 없다
+        if (!lowerBound || (seen.rootDate && lowerBound.getTime() <= seen.rootDate.getTime() - THREAD_DATE_SLACK_MS)) break;
+        upper = lowerBound;
+      }
+    }
+
     if (!hits.length && includeTrashSpam === false) return this.threadHits(threadId, true);
     if (!hits.length) throw new MailError(`대화를 찾지 못했습니다. 메일이 지워졌거나 메일함마다 최근 ${THREAD_SCAN_LIMIT}통보다 오래된 대화일 수 있습니다.`);
     return hits;
   }
 
-  /** 선택된 메일함에서 헤더를 읽어 같은 대화인 UID만 남긴다 */
-  private async matchThread(uids: number[], root: string): Promise<number[]> {
+  /** 선택된 메일함에서 헤더를 읽어 같은 대화인 메일만 남긴다 (isRoot: 대화의 첫 메일 자신) */
+  private async matchThread(uids: number[], root: string): Promise<{ uid: number; isRoot: boolean; date?: Date }[]> {
     if (!uids.length) return [];
-    const out: number[] = [];
-    for await (const msg of this.client.fetch(uids, { uid: true, headers: ['message-id', 'references', 'in-reply-to'] }, { uid: true })) {
+    const out: { uid: number; isRoot: boolean; date?: Date }[] = [];
+    for await (const msg of this.client.fetch(uids, { uid: true, internalDate: true, headers: ['message-id', 'references', 'in-reply-to'] }, { uid: true })) {
       const mid = headerValue(msg.headers, 'message-id');
       const refs = `${headerValue(msg.headers, 'references') ?? ''} ${headerValue(msg.headers, 'in-reply-to') ?? ''}`;
-      if (mid?.includes(root) || refs.includes(root)) out.push(msg.uid);
+      const isRoot = !!mid?.includes(root);
+      if (isRoot || refs.includes(root)) out.push({ uid: msg.uid, isRoot, date: toDate(msg.internalDate) });
     }
     return out;
   }
